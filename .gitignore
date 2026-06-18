@@ -2,3 +2,6 @@ episodes_audio_files/
 mentions/
 transcripts/
 .claude/
+grounding_cache.json
+*.pyc
+.DS_STORE

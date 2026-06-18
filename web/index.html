@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BEE Podcast — Film & Director Database</title>
+<style>
+  :root {
+    --bg:#0e0e11; --panel:#17171c; --panel2:#1f1f26; --line:#2a2a33;
+    --text:#ececf0; --dim:#9a9aa6; --faint:#6c6c78;
+    --accent:#e0b15a; --accent2:#f0c878;
+    --film:#5b9bd5; --tv:#c77dff; --book:#5fd0a0; --person:#e08a5a;
+    --passing:#6b7280; --mentioned:#3b82f6; --discussed:#8b5cf6; --in_depth:#e0b15a;
+    --pos:#22c55e; --neg:#ef4444; --mixed:#f59e0b; --neutral:#6b7280;
+  }
+  * { box-sizing:border-box; }
+  body {
+    margin:0; background:var(--bg); color:var(--text);
+    font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    padding-bottom:96px;
+  }
+  a { color:inherit; }
+  header {
+    position:sticky; top:0; z-index:20; background:rgba(14,14,17,.92);
+    backdrop-filter:blur(10px); border-bottom:1px solid var(--line);
+    padding:14px 22px; display:flex; align-items:center; gap:20px;
+  }
+  .brand { font-weight:700; font-size:17px; letter-spacing:.2px; }
+  .brand span { color:var(--accent); }
+  .modes { display:flex; gap:4px; background:var(--panel); border-radius:9px; padding:3px; }
+  .modes button {
+    border:0; background:none; color:var(--dim); padding:7px 16px; border-radius:7px;
+    cursor:pointer; font-size:14px; font-weight:600;
+  }
+  .modes button.on { background:var(--accent); color:#1a1408; }
+  main { max-width:1180px; margin:0 auto; padding:22px; }
+
+  /* search bar */
+  .searchbar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:18px; }
+  .searchbar input[type=text] {
+    flex:1; min-width:240px; background:var(--panel); border:1px solid var(--line);
+    color:var(--text); padding:12px 16px; border-radius:10px; font-size:15px;
+  }
+  .searchbar input:focus { outline:none; border-color:var(--accent); }
+  select, .chip-toggle {
+    background:var(--panel); border:1px solid var(--line); color:var(--text);
+    padding:11px 12px; border-radius:9px; font-size:14px; cursor:pointer;
+  }
+  .chip-toggle.on { border-color:var(--accent); color:var(--accent); }
+
+  /* browse tabs */
+  .tabs { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px; }
+  .tab {
+    background:var(--panel); border:1px solid var(--line); color:var(--dim);
+    padding:9px 16px; border-radius:999px; cursor:pointer; font-weight:600; font-size:14px;
+    display:flex; align-items:center; gap:8px;
+  }
+  .tab.on { border-color:var(--accent); color:var(--text); background:var(--panel2); }
+  .tab .ct { color:var(--faint); font-weight:500; font-size:12px; }
+  .browsebar { display:flex; gap:10px; align-items:center; margin-bottom:18px; flex-wrap:wrap; }
+
+  /* entity grid */
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:16px; }
+  .card {
+    background:var(--panel); border:1px solid var(--line); border-radius:12px;
+    overflow:hidden; cursor:pointer; transition:transform .12s, border-color .12s;
+    display:flex; flex-direction:column;
+  }
+  .card:hover { transform:translateY(-3px); border-color:var(--accent); }
+  .poster {
+    width:100%; aspect-ratio:2/3; background:var(--panel2); position:relative;
+    display:flex; align-items:center; justify-content:center; color:var(--faint); font-size:34px;
+  }
+  .poster img { width:100%; height:100%; object-fit:cover; display:block; }
+  .person .poster { aspect-ratio:1/1; }
+  .card .meta { padding:10px 11px; }
+  .card .nm { font-weight:600; font-size:13.5px; line-height:1.3; }
+  .card .sub { color:var(--faint); font-size:12px; margin-top:3px; display:flex; gap:7px; align-items:center; }
+  .pill {
+    display:inline-block; font-size:10.5px; font-weight:700; text-transform:uppercase;
+    letter-spacing:.4px; padding:2px 7px; border-radius:5px;
+  }
+  .pill.film{background:rgba(91,155,213,.18);color:var(--film);}
+  .pill.tv{background:rgba(199,125,255,.18);color:var(--tv);}
+  .pill.book{background:rgba(95,208,160,.18);color:var(--book);}
+  .pill.person{background:rgba(224,138,90,.18);color:var(--person);}
+  .countbadge { color:var(--accent); font-weight:700; }
+
+  .loadmore { text-align:center; margin:26px 0; }
+  .loadmore button, .empty {
+    background:var(--panel); border:1px solid var(--line); color:var(--text);
+    padding:11px 22px; border-radius:10px; cursor:pointer; font-size:14px;
+  }
+  .empty { display:inline-block; color:var(--dim); cursor:default; }
+  .hint { color:var(--faint); font-size:13px; margin:0 0 14px; }
+
+  /* episodes list */
+  .eplist { display:flex; flex-direction:column; gap:10px; }
+  .eprow {
+    background:var(--panel); border:1px solid var(--line); border-radius:12px;
+    padding:15px 18px; cursor:pointer; display:flex; align-items:center; gap:16px;
+    transition:border-color .12s, transform .12s;
+  }
+  .eprow:hover { border-color:var(--accent); transform:translateX(2px); }
+  .eprow .epdate { color:var(--faint); font-size:12.5px; font-variant-numeric:tabular-nums; width:90px; flex:none; }
+  .eprow .eptitle { font-weight:600; font-size:15px; flex:1; }
+  .eprow .epstats { color:var(--dim); font-size:12.5px; display:flex; gap:14px; flex:none; }
+  .eprow .epstats b { color:var(--accent); }
+
+  /* episode detail: topic timeline */
+  .ep-top { padding:22px 24px; border-bottom:1px solid var(--line); position:relative; }
+  .ep-top h2 { margin:0 0 6px; font-size:22px; }
+  .ep-filter { display:flex; gap:8px; align-items:center; padding:14px 24px 4px; flex-wrap:wrap; }
+  .ep-filter .chip-toggle { padding:7px 13px; font-size:13px; }
+  .etopics { padding:8px 18px 20px; }
+  .etopic {
+    display:flex; gap:14px; padding:12px 8px; border-bottom:1px solid var(--line); align-items:flex-start;
+  }
+  .etopic:last-child { border-bottom:0; }
+  .etime {
+    flex:none; width:78px; background:var(--panel2); border:1px solid var(--line); color:var(--accent);
+    border-radius:8px; padding:7px 0; text-align:center; cursor:pointer; font-weight:700;
+    font-size:13px; font-variant-numeric:tabular-nums; display:flex; flex-direction:column; gap:2px;
+  }
+  .etime:hover { background:var(--accent); color:#1a1408; border-color:var(--accent); }
+  .etime .tri { font-size:11px; }
+  .etopic .ebody { flex:1; min-width:0; }
+  .etopic .ehead { display:flex; align-items:center; gap:9px; flex-wrap:wrap; margin-bottom:3px; }
+  .etopic .ename { font-weight:600; font-size:14.5px; cursor:pointer; }
+  .etopic .ename:hover { color:var(--accent); text-decoration:underline; }
+  .etopic .esum { color:var(--dim); font-size:13px; margin:2px 0 0; }
+  .etopic.passing .esum { display:none; }
+
+  /* detail overlay */
+  .overlay {
+    position:fixed; inset:0; z-index:40; background:rgba(0,0,0,.6);
+    display:none; align-items:flex-start; justify-content:center; overflow:auto; padding:40px 16px 120px;
+  }
+  .overlay.show { display:flex; }
+  .detail {
+    background:var(--bg); border:1px solid var(--line); border-radius:16px;
+    width:100%; max-width:900px; box-shadow:0 30px 80px rgba(0,0,0,.6);
+  }
+  .detail .top {
+    display:flex; gap:20px; padding:24px; border-bottom:1px solid var(--line);
+    position:relative;
+  }
+  .detail .top .poster { width:130px; flex:none; border-radius:10px; overflow:hidden; aspect-ratio:2/3; }
+  .detail.person .top .poster { aspect-ratio:1/1; border-radius:12px; }
+  .detail h2 { margin:2px 0 6px; font-size:24px; }
+  .detail .subline { color:var(--dim); font-size:14px; display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  .detail .variants { color:var(--faint); font-size:12.5px; margin-top:10px; }
+  .closeX {
+    position:absolute; top:16px; right:18px; background:var(--panel); border:1px solid var(--line);
+    color:var(--dim); width:34px; height:34px; border-radius:50%; cursor:pointer; font-size:18px;
+  }
+  .extlink { color:var(--accent); text-decoration:none; font-size:13px; font-weight:600; }
+  .extlink:hover { text-decoration:underline; }
+
+  .timeline { padding:8px 24px 24px; }
+  .tl-head { color:var(--faint); font-size:12px; text-transform:uppercase; letter-spacing:.6px; margin:18px 0 10px; }
+  .seg {
+    background:var(--panel); border:1px solid var(--line); border-left:3px solid var(--line);
+    border-radius:11px; padding:15px 17px; margin-bottom:13px;
+  }
+  .seg.in_depth { border-left-color:var(--in_depth); }
+  .seg.discussed { border-left-color:var(--discussed); }
+  .seg.mentioned { border-left-color:var(--mentioned); }
+  .seg.passing { border-left-color:var(--passing); }
+  .seg .row1 { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:8px; }
+  .badge { font-size:11px; font-weight:700; padding:3px 9px; border-radius:6px; text-transform:capitalize; }
+  .b-passing{background:rgba(107,114,128,.2);color:#9aa3b2;}
+  .b-mentioned{background:rgba(59,130,246,.2);color:#7eb0ff;}
+  .b-discussed{background:rgba(139,92,246,.2);color:#b69bff;}
+  .b-in_depth{background:rgba(224,177,90,.22);color:var(--accent2);}
+  .b-pos{background:rgba(34,197,94,.18);color:#5fe08a;} .b-neg{background:rgba(239,68,68,.18);color:#ff8a8a;}
+  .b-mixed{background:rgba(245,158,11,.18);color:#ffc24d;} .b-neutral{background:rgba(107,114,128,.18);color:#a6adba;}
+  .focusstar { color:var(--accent); font-size:12px; font-weight:700; }
+  .seg .epi { color:var(--dim); font-size:13px; margin-left:auto; }
+  .playbtn {
+    background:var(--accent); color:#1a1408; border:0; border-radius:8px; font-weight:700;
+    padding:6px 13px; cursor:pointer; font-size:13px; display:inline-flex; align-items:center; gap:6px;
+  }
+  .playbtn:hover { background:var(--accent2); }
+  .span { color:var(--faint); font-size:12.5px; font-variant-numeric:tabular-nums; }
+  .seg .summary { margin:6px 0 0; }
+  .seg .kp { margin:10px 0 0; padding-left:18px; color:var(--dim); font-size:13.5px; }
+  .seg .kp li { margin:3px 0; }
+  .seg blockquote {
+    margin:11px 0 0; padding:8px 13px; border-left:2px solid var(--accent);
+    background:var(--panel2); border-radius:0 8px 8px 0; color:var(--text); font-style:italic; font-size:13.5px;
+  }
+
+  /* player */
+  .player {
+    position:fixed; bottom:0; left:0; right:0; z-index:50; background:var(--panel);
+    border-top:1px solid var(--line); padding:10px 18px;
+    display:flex; align-items:center; gap:16px;
+  }
+  .player.hidden { display:none; }
+  .player .pthumb { width:46px; height:46px; border-radius:7px; background:var(--panel2); object-fit:cover; flex:none; }
+  .player .pinfo { min-width:170px; max-width:260px; }
+  .player .pname { font-weight:700; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .player .pep { color:var(--faint); font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .player .pmid { flex:1; }
+  .epbar { position:relative; height:8px; background:var(--panel2); border-radius:5px; cursor:pointer; }
+  .epseg { position:absolute; top:0; bottom:0; background:rgba(224,177,90,.3); border-radius:5px; }
+  .ephead { position:absolute; top:-3px; width:3px; height:14px; background:var(--accent); border-radius:2px; }
+  .ptimes { display:flex; justify-content:space-between; color:var(--faint); font-size:11px; margin-top:4px; font-variant-numeric:tabular-nums; }
+  .player audio { height:34px; }
+  .segnote { color:var(--accent); font-size:11px; }
+  .rwbtn {
+    flex:none; background:var(--panel2); border:1px solid var(--line); color:var(--text);
+    width:42px; height:42px; border-radius:50%; cursor:pointer; font-size:11px; font-weight:700;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1.1;
+  }
+  .rwbtn:hover { border-color:var(--accent); color:var(--accent); }
+  .rwbtn .arc { font-size:14px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">BEE <span>Podcast</span> · Film &amp; Director DB</div>
+  <div class="modes">
+    <button id="mSearch" class="on" onclick="setMode('search')">Search</button>
+    <button id="mBrowse" onclick="setMode('browse')">Browse</button>
+    <button id="mEpisodes" onclick="setMode('episodes')">Episodes</button>
+  </div>
+</header>
+
+<main>
+  <!-- SEARCH -->
+  <section id="searchView">
+    <div class="searchbar">
+      <input id="q" type="text" placeholder="Search a film, show, book, or person…  (e.g. Blair Witch, De Palma)" autocomplete="off">
+      <select id="sType">
+        <option value="">All types</option>
+        <option value="film">Films</option><option value="tv">TV</option>
+        <option value="book">Books</option><option value="person">People</option>
+      </select>
+      <select id="sDepth">
+        <option value="">Any depth</option>
+        <option value="in_depth">In-depth</option><option value="discussed">Discussed</option>
+        <option value="mentioned">Mentioned</option><option value="passing">Passing</option>
+      </select>
+      <div id="ftsToggle" class="chip-toggle" onclick="toggleFts()" title="Search inside summaries &amp; quotes">⌕ full-text</div>
+    </div>
+    <p class="hint" id="searchHint">Type to search across every film, show, book and person discussed.</p>
+    <div id="searchResults" class="grid"></div>
+  </section>
+
+  <!-- BROWSE -->
+  <section id="browseView" style="display:none">
+    <div class="tabs" id="typeTabs"></div>
+    <div class="browsebar">
+      <input id="bq" type="text" placeholder="Filter…" style="background:var(--panel);border:1px solid var(--line);color:var(--text);padding:10px 14px;border-radius:9px;flex:1;min-width:200px;">
+      <select id="bSort">
+        <option value="count">Most discussed</option>
+        <option value="name">A–Z</option>
+      </select>
+    </div>
+    <div id="browseResults" class="grid"></div>
+    <div class="loadmore" id="loadmore"></div>
+  </section>
+
+  <!-- EPISODES -->
+  <section id="episodesView" style="display:none">
+    <div class="browsebar">
+      <input id="eq" type="text" placeholder="Filter episodes…" style="background:var(--panel);border:1px solid var(--line);color:var(--text);padding:10px 14px;border-radius:9px;flex:1;min-width:200px;">
+      <select id="eSort">
+        <option value="newest">Newest first</option>
+        <option value="oldest">Oldest first</option>
+      </select>
+    </div>
+    <div id="episodeList" class="eplist"></div>
+  </section>
+</main>
+
+<!-- DETAIL -->
+<div class="overlay" id="overlay" onclick="if(event.target===this)closeDetail()">
+  <div class="detail" id="detail"></div>
+</div>
+
+<!-- PLAYER -->
+<div class="player hidden" id="player">
+  <img class="pthumb" id="pthumb" alt="">
+  <div class="pinfo">
+    <div class="pname" id="pname">—</div>
+    <div class="pep" id="pep"></div>
+  </div>
+  <div class="pmid">
+    <div class="epbar" id="epbar" title="Click to seek within the episode">
+      <div class="epseg" id="epseg"></div>
+      <div class="ephead" id="ephead"></div>
+    </div>
+    <div class="ptimes"><span id="tCur">0:00</span><span class="segnote" id="segNote"></span><span id="tDur">0:00</span></div>
+  </div>
+  <button class="rwbtn" id="rw15" title="Rewind 15 seconds" onclick="rewind15()"><span class="arc">↺</span>15s</button>
+  <audio id="audio" controls></audio>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const api = (p,q) => fetch(p+'?'+new URLSearchParams(q)).then(r=>r.json());
+const fmt = s => { if(s==null||isNaN(s))return '—'; s=Math.floor(s); const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60; return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0'); };
+const TYPE_ICON = {film:'🎬',tv:'📺',book:'📖',person:'👤'};
+
+let state = { mode:'search', btype:'film', bsort:'count', boffset:0, btotal:0, fts:false };
+const imgCache = {};
+
+/* ---------- images (lazy) ---------- */
+const imgObserver = new IntersectionObserver((entries)=>{
+  for(const e of entries){ if(e.isIntersecting){ loadImg(e.target); imgObserver.unobserve(e.target);} }
+},{rootMargin:'200px'});
+async function loadImg(el){
+  const rid = el.dataset.rid;
+  let url = imgCache[rid];
+  if(url===undefined){ try{ url=(await api('/api/image',{rid})).url; }catch{ url=null; } imgCache[rid]=url; }
+  if(url){ const im=new Image(); im.src=url; im.onload=()=>{ el.innerHTML=''; el.appendChild(im); }; }
+}
+
+/* ---------- cards ---------- */
+function card(it){
+  const div = document.createElement('div');
+  div.className = 'card '+it.type;
+  div.onclick = ()=>openDetail(it.rid);
+  const poster = document.createElement('div');
+  poster.className='poster'; poster.dataset.rid=it.rid; poster.textContent=TYPE_ICON[it.type]||'•';
+  imgObserver.observe(poster);
+  const meta = document.createElement('div'); meta.className='meta';
+  meta.innerHTML = `<div class="nm">${esc(it.name)}</div>
+    <div class="sub"><span class="pill ${it.type}">${it.type}</span>
+    ${it.year?`<span>${it.year}</span>`:''}
+    <span class="countbadge" title="discussions">${it.mention_count}×</span></div>`;
+  div.appendChild(poster); div.appendChild(meta);
+  return div;
+}
+const esc = s => (s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ---------- search ---------- */
+let searchTimer;
+function onSearchInput(){ clearTimeout(searchTimer); searchTimer=setTimeout(runSearch,220); }
+async function runSearch(){
+  const q=$('#q').value.trim();
+  const box=$('#searchResults');
+  if(!q){ box.innerHTML=''; $('#searchHint').style.display='block'; return; }
+  $('#searchHint').style.display='none';
+  const data = await api('/api/search',{q, type:$('#sType').value, depth:$('#sDepth').value, fts:state.fts?1:0});
+  box.innerHTML='';
+  if(!data.items.length){ box.innerHTML='<div class="empty">No matches.</div>'; return; }
+  data.items.forEach(it=>box.appendChild(card(it)));
+}
+function toggleFts(){ state.fts=!state.fts; $('#ftsToggle').classList.toggle('on',state.fts);
+  $('#sType').disabled=state.fts; $('#sDepth').disabled=state.fts; runSearch(); }
+
+/* ---------- browse ---------- */
+async function loadTabs(){
+  const data = await api('/api/browse',{type:'film',limit:0});
+  const counts=data.type_counts||{};
+  const order=[['film','Films'],['tv','TV'],['book','Books'],['person','People']];
+  $('#typeTabs').innerHTML = order.map(([t,l])=>
+    `<div class="tab ${t===state.btype?'on':''}" onclick="pickType('${t}')">${TYPE_ICON[t]} ${l} <span class="ct">${counts[t]||0}</span></div>`).join('');
+}
+function pickType(t){ state.btype=t; state.boffset=0; document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));
+  event.currentTarget.classList.add('on'); runBrowse(true); }
+async function runBrowse(reset){
+  if(reset){ state.boffset=0; $('#browseResults').innerHTML=''; }
+  const data = await api('/api/browse',{type:state.btype, sort:state.bsort, q:$('#bq').value.trim(), offset:state.boffset, limit:60});
+  state.btotal=data.total;
+  data.items.forEach(it=>$('#browseResults').appendChild(card(it)));
+  state.boffset += data.items.length;
+  const lm=$('#loadmore');
+  if(state.boffset<state.btotal) lm.innerHTML=`<button onclick="runBrowse(false)">Load more (${state.boffset} / ${state.btotal})</button>`;
+  else lm.innerHTML = state.btotal? `<span class="empty">All ${state.btotal} shown</span>`:'<span class="empty">Nothing here.</span>';
+}
+
+/* ---------- episodes ---------- */
+let allEpisodes = [];
+async function loadEpisodes(){
+  if(!allEpisodes.length) allEpisodes = await api('/api/episodes',{});
+  renderEpisodes();
+}
+function renderEpisodes(){
+  const q=$('#eq').value.trim().toLowerCase();
+  let eps = allEpisodes.filter(e=>!q || (e.title+' '+e.date).toLowerCase().includes(q));
+  if($('#eSort').value==='oldest') eps=[...eps].reverse();
+  const box=$('#episodeList');
+  box.innerHTML='';
+  if(!eps.length){ box.innerHTML='<div class="empty">No episodes.</div>'; return; }
+  eps.forEach(e=>{
+    const row=document.createElement('div'); row.className='eprow';
+    row.onclick=()=>openEpisode(e.id);
+    row.innerHTML=`<div class="epdate">${e.date}</div>
+      <div class="eptitle">${esc(e.title)}</div>
+      <div class="epstats"><span><b>${e.topic_count}</b> topics</span>
+      <span>${e.duration?fmt(e.duration):''}</span></div>`;
+    box.appendChild(row);
+  });
+}
+let curEpisodeTopics=[], epMajorOnly=false, curEpId=null, curEpTitle='';
+async function openEpisode(id){
+  const ep = await api('/api/episode',{id});
+  curEpisodeTopics = ep.topics; epMajorOnly=false;
+  curEpId = ep.id; curEpTitle = ep.title;
+  const d=$('#detail'); d.className='detail';
+  d.innerHTML = `
+    <div class="ep-top">
+      <button class="closeX" onclick="closeDetail()">×</button>
+      <h2>${esc(ep.title)}</h2>
+      <div class="subline"><span>${ep.date}</span>${ep.duration?`<span>${fmt(ep.duration)}</span>`:''}
+        <span><b>${ep.topics.length}</b> topics discussed</span></div>
+    </div>
+    <div class="ep-filter">
+      <div class="chip-toggle" id="epMajor" onclick="toggleMajor()">★ major topics only</div>
+      <span class="span" id="epShown"></span>
+    </div>
+    <div class="etopics" id="etopics"></div>`;
+  renderEpisodeTopics();
+  $('#overlay').classList.add('show'); document.body.style.overflow='hidden';
+}
+function toggleMajor(){ epMajorOnly=!epMajorOnly; $('#epMajor').classList.toggle('on',epMajorOnly);
+  renderEpisodeTopics(); }
+function renderEpisodeTopics(){
+  const box=$('#etopics');
+  let topics=curEpisodeTopics;
+  if(epMajorOnly) topics=topics.filter(t=>t.depth==='in_depth'||t.depth==='discussed');
+  $('#epShown').textContent = `showing ${topics.length} of ${curEpisodeTopics.length}`;
+  box.innerHTML = topics.map(t=>etopicHtml(t)).join('') || '<div class="empty">No topics at this filter.</div>';
+}
+function etopicHtml(t){
+  const sb={positive:'b-pos',negative:'b-neg',mixed:'b-mixed',neutral:'b-neutral',unclear:'b-neutral'}[t.stance]||'b-neutral';
+  return `<div class="etopic ${t.depth}">
+    <div class="etime" onclick='playSeg(${curEpId},${t.start},${t.end},${JSON.stringify(t.name)},${JSON.stringify(curEpTitle)},${t.rid})'>
+      <span class="tri">▶</span>${fmt(t.start)}</div>
+    <div class="ebody">
+      <div class="ehead">
+        <span class="ename" onclick="openDetail(${t.rid})">${esc(t.name)}${t.year?` (${t.year})`:''}</span>
+        <span class="pill ${t.type}">${t.type}</span>
+        <span class="badge b-${t.depth}">${t.depth.replace('_',' ')}</span>
+        <span class="badge ${sb}">BEE: ${t.stance}</span>
+        ${t.focus?'<span class="focusstar">★</span>':''}
+      </div>
+      ${t.summary?`<p class="esum">${esc(t.summary)}</p>`:''}
+    </div>
+  </div>`;
+}
+
+/* ---------- detail ---------- */
+function extUrl(it){
+  const e=it.external_id||''; if(e.startsWith('tmdb:')){const[,k,i]=e.split(':');return `https://www.themoviedb.org/${k}/${i}`;}
+  if(e.startsWith('openlibrary:'))return 'https://openlibrary.org'+e.split(':',2)[1]+e.slice(e.indexOf('/'));
+  if(e.startsWith('wikidata:'))return 'https://www.wikidata.org/wiki/'+e.split(':')[1];
+  return null;
+}
+async function openDetail(rid){
+  const ent = await api('/api/entity',{rid});
+  const ov=$('#overlay'), d=$('#detail');
+  d.className='detail '+ent.type;
+  const ext=extUrl(ent);
+  const focusN=ent.mentions.filter(m=>m.focus).length;
+  d.innerHTML = `
+    <div class="top">
+      <button class="closeX" onclick="closeDetail()">×</button>
+      <div class="poster" data-rid="${ent.rid}">${TYPE_ICON[ent.type]||'•'}</div>
+      <div>
+        <h2>${esc(ent.name)}</h2>
+        <div class="subline">
+          <span class="pill ${ent.type}">${ent.type}</span>
+          ${ent.year?`<span>${ent.year}</span>`:''}
+          <span><b>${ent.mention_count}</b> discussion${ent.mention_count!=1?'s':''} across ${new Set(ent.mentions.map(m=>m.episode_id)).size} episode(s)</span>
+          ${focusN?`<span class="focusstar">★ focus in ${focusN}</span>`:''}
+          ${ext?`<a class="extlink" href="${ext}" target="_blank" rel="noopener">${ent.source} ↗</a>`:''}
+        </div>
+        ${ent.variants.length>1?`<div class="variants">heard as: ${ent.variants.map(esc).join(' · ')}</div>`:''}
+      </div>
+    </div>
+    <div class="timeline">
+      <div class="tl-head">Every discussion — deepest first</div>
+      ${ent.mentions.map(m=>segHtml(ent,m)).join('')}
+    </div>`;
+  const p=d.querySelector('.poster'); imgObserver.observe(p); loadImg(p);
+  ov.classList.add('show'); document.body.style.overflow='hidden';
+}
+function segHtml(ent,m){
+  const sb={positive:'b-pos',negative:'b-neg',mixed:'b-mixed',neutral:'b-neutral',unclear:'b-neutral'}[m.stance]||'b-neutral';
+  const dur = (m.start!=null&&m.end!=null)? Math.max(0,m.end-m.start):null;
+  return `<div class="seg ${m.depth}">
+    <div class="row1">
+      <span class="badge b-${m.depth}">${m.depth.replace('_',' ')}</span>
+      <span class="badge ${sb}">BEE: ${m.stance}</span>
+      ${m.focus?'<span class="focusstar">★ episode focus</span>':''}
+      <span class="epi">${m.episode_date} · ${esc(m.episode_title)}</span>
+    </div>
+    <div class="row1">
+      <button class="playbtn" onclick='playSeg(${m.episode_id},${m.start},${m.end},${JSON.stringify(ent.name)},${JSON.stringify(m.episode_title)},${ent.rid})'>▶ Play</button>
+      <span class="span">${fmt(m.start)} – ${fmt(m.end)}${dur?` · ${fmt(dur)} long`:''}</span>
+      ${m.heard_as?`<span class="span">· heard as “${esc(m.heard_as)}”</span>`:''}
+    </div>
+    ${m.summary?`<p class="summary">${esc(m.summary)}</p>`:''}
+    ${m.key_points&&m.key_points.length?`<ul class="kp">${m.key_points.map(k=>`<li>${esc(k)}</li>`).join('')}</ul>`:''}
+    ${m.quote?`<blockquote>“${esc(m.quote)}”</blockquote>`:''}
+  </div>`;
+}
+function closeDetail(){ $('#overlay').classList.remove('show'); document.body.style.overflow=''; }
+
+/* ---------- player ---------- */
+const audio=$('#audio'); let seg={start:0,end:null,epDur:null};
+async function playSeg(epId,start,end,name,epTitle,rid){
+  $('#player').classList.remove('hidden');
+  $('#pname').textContent=name; $('#pep').textContent=epTitle;
+  seg={start:start||0,end:end,epDur:null};
+  // thumbnail
+  let url=imgCache[rid]; if(url===undefined){try{url=(await api('/api/image',{rid})).url;}catch{url=null;}imgCache[rid]=url;}
+  $('#pthumb').src=url||''; $('#pthumb').style.visibility=url?'visible':'hidden';
+  const src=`/audio/${epId}`;
+  if(!audio.src.endsWith(src)){ audio.src=src; audio.load(); }
+  const go=()=>{ audio.currentTime=seg.start; audio.play(); };
+  if(audio.readyState>=1) go(); else audio.addEventListener('loadedmetadata',go,{once:true});
+}
+audio.addEventListener('loadedmetadata',()=>{ seg.epDur=audio.duration; $('#tDur').textContent=fmt(audio.duration); drawSeg(); });
+audio.addEventListener('timeupdate',()=>{
+  $('#tCur').textContent=fmt(audio.currentTime);
+  if(seg.epDur){ $('#ephead').style.left=(audio.currentTime/seg.epDur*100)+'%'; }
+  if(seg.end!=null){ const left=seg.end-audio.currentTime;
+    $('#segNote').textContent = (audio.currentTime>=seg.start-1 && left>-2)
+      ? (left>0?`segment ends in ${fmt(left)}`:'segment ended — still playing') : ''; }
+});
+function drawSeg(){ if(!seg.epDur)return; const a=Math.max(0,seg.start/seg.epDur),b=Math.min(1,(seg.end??seg.start)/seg.epDur);
+  $('#epseg').style.left=(a*100)+'%'; $('#epseg').style.width=Math.max(0.5,(b-a)*100)+'%'; }
+$('#epbar').addEventListener('click',e=>{ if(!seg.epDur)return; const r=e.currentTarget.getBoundingClientRect();
+  audio.currentTime=(e.clientX-r.left)/r.width*seg.epDur; });
+function rewind15(){ if(!audio.src)return; audio.currentTime=Math.max(0,audio.currentTime-15); }
+
+/* ---------- modes ---------- */
+function setMode(m){
+  state.mode=m;
+  $('#mSearch').classList.toggle('on',m==='search');
+  $('#mBrowse').classList.toggle('on',m==='browse');
+  $('#mEpisodes').classList.toggle('on',m==='episodes');
+  $('#searchView').style.display=m==='search'?'block':'none';
+  $('#browseView').style.display=m==='browse'?'block':'none';
+  $('#episodesView').style.display=m==='episodes'?'block':'none';
+  if(m==='browse' && !$('#browseResults').children.length){ loadTabs(); runBrowse(true); }
+  if(m==='episodes' && !$('#episodeList').children.length){ loadEpisodes(); }
+}
+$('#eq').addEventListener('input',renderEpisodes);
+$('#eSort').addEventListener('change',renderEpisodes);
+$('#q').addEventListener('input',onSearchInput);
+$('#sType').addEventListener('change',runSearch); $('#sDepth').addEventListener('change',runSearch);
+$('#bq').addEventListener('input',()=>runBrowse(true));
+$('#bSort').addEventListener('change',()=>{ state.bsort=$('#bSort').value; runBrowse(true); });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape')closeDetail(); });
+$('#q').focus();
+</script>
+</body>
+</html>
